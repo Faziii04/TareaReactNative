@@ -1,98 +1,237 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { dataStore } from '@/src/data/DataStore';
+import { useFocusEffect } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  const [refreshKey, setRefreshKey] = useState(0);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  useFocusEffect(
+    useCallback(() => {
+      setRefreshKey((k) => k + 1);
+    }, [])
+  );
+
+  const mascotasCount = dataStore.getAllMascotas().length;
+  const doctorsCount = dataStore.getAllDoctors().length;
+
+  return (
+    <ScrollView contentContainerStyle={styles.container} key={refreshKey}>
+
+      {/* Welcome Header */}
+      <View style={styles.welcomeSection}>
+        <Text style={styles.welcomeTitle}>VETERINARIA</Text>
+        <Text style={styles.welcomeSubtitle}>AMIGOS FIELES</Text>
+        <View style={styles.divider} />
+        <Text style={styles.welcomeText}>
+          ¡Bienvenido! Gestiona el historial clínico de tus mascotas
+          de manera fácil y rápida.
+        </Text>
+      </View>
+
+      {/* Image placeholder */}
+      <View style={styles.imageContainer}>
+        <Text style={styles.mainEmoji}>🐾</Text>
+      </View>
+
+      {/* Action Buttons */}
+      <View style={styles.buttonsContainer}>
+        <TouchableOpacity
+          style={styles.primaryButton}
+          onPress={() => router.push('/register-mascota')}
+        >
+          <Text style={styles.buttonIcon}>🐶</Text>
+          <Text style={styles.buttonText}>REGISTRO DE MASCOTA</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.secondaryButton}
+          onPress={() => router.push('/register-doctor')}
+        >
+          <Text style={styles.buttonIcon}>👨‍⚕️</Text>
+          <Text style={styles.buttonText}>REGISTRO DE DOCTOR</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Quick Status */}
+      <View style={styles.statusSection}>
+        <View style={styles.statusCard}>
+          <Text style={styles.statusNumber}>
+            {mascotasCount}
+          </Text>
+          <Text style={styles.statusLabel}>Mascotas</Text>
+        </View>
+        <View style={styles.statusCard}>
+          <Text style={styles.statusNumber}>
+            {doctorsCount}
+          </Text>
+          <Text style={styles.statusLabel}>Doctores</Text>
+        </View>
+        <View style={styles.statusCard}>
+          <Text style={styles.statusNumber}>
+            {dataStore.isLoggedIn() ? '1' : '0'}
+          </Text>
+          <Text style={styles.statusLabel}>Sesión</Text>
+        </View>
+      </View>
+
+      {/* Extra Buttons */}
+      <View style={styles.extraButtons}>
+        <TouchableOpacity
+          style={styles.ghostButton}
+          onPress={() => router.push('/doctor-login')}
+        >
+          <Text style={styles.ghostButtonText}>INICIAR SESIÓN DOCTOR</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.ghostButton}
+          onPress={() => router.push('/manage-doctors')}
+        >
+          <Text style={styles.ghostButtonText}>GESTIONAR DOCTORES</Text>
+        </TouchableOpacity>
+      </View>
+
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  container: {
+    flexGrow: 1,
+    padding: 20,
+    backgroundColor: '#f0f4f8',
+  },
+  welcomeSection: {
+    alignItems: 'center',
+    marginTop: 20,
+    marginBottom: 16,
+  },
+  welcomeTitle: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: '#1a5276',
+    letterSpacing: 2,
+  },
+  welcomeSubtitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#2e86c1',
+    letterSpacing: 4,
+    marginTop: 4,
+  },
+  divider: {
+    width: 60,
+    height: 3,
+    backgroundColor: '#2e86c1',
+    borderRadius: 2,
+    marginVertical: 12,
+  },
+  welcomeText: {
+    fontSize: 15,
+    color: '#555',
+    textAlign: 'center',
+    lineHeight: 22,
+    paddingHorizontal: 20,
+  },
+  imageContainer: {
+    alignItems: 'center',
+    marginVertical: 12,
+  },
+  mainEmoji: {
+    fontSize: 64,
+  },
+  buttonsContainer: {
+    gap: 14,
+    marginBottom: 24,
+  },
+  primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    backgroundColor: '#2e86c1',
+    paddingVertical: 16,
+    borderRadius: 12,
+    gap: 10,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  secondaryButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#1a5276',
+    paddingVertical: 16,
+    borderRadius: 12,
+    gap: 10,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  buttonIcon: {
+    fontSize: 24,
+  },
+  buttonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  statusSection: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginBottom: 20,
+  },
+  statusCard: {
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    minWidth: 90,
+  },
+  statusNumber: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: '#1a5276',
+  },
+  statusLabel: {
+    fontSize: 12,
+    color: '#777',
+    marginTop: 4,
+    fontWeight: '600',
+  },
+  extraButtons: {
+    gap: 10,
+  },
+  ghostButton: {
+    paddingVertical: 12,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#2e86c1',
+    alignItems: 'center',
+  },
+  ghostButtonText: {
+    color: '#2e86c1',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 1,
   },
 });

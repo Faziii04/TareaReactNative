@@ -16,7 +16,26 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+        <Stack.Screen
+          name="register-mascota"
+          options={{ title: 'Registro de Mascota', headerShown: true }}
+        />
+        <Stack.Screen
+          name="register-doctor"
+          options={{ title: 'Registro de Doctor', headerShown: true }}
+        />
+        <Stack.Screen
+          name="doctor-login"
+          options={{ title: 'Iniciar Sesión', headerShown: true }}
+        />
+        <Stack.Screen
+          name="manage-doctors"
+          options={{ title: 'Gestión de Doctores', headerShown: true }}
+        />
+        <Stack.Screen
+          name="mascota-detail"
+          options={{ title: 'Historial Clínico', headerShown: true }}
+        />
       </Stack>
       <StatusBar style="auto" />
     </ThemeProvider>
