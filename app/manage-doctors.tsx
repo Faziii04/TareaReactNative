@@ -1,16 +1,21 @@
-import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Alert,
-  TextInput,
-} from 'react-native';
-import { useRouter } from 'expo-router';
+import { ContextMenu } from '@/components/context-menu';
+import { MenuOptions } from '@/components/menu-options';
 import { dataStore } from '@/src/data/DataStore';
 import { Doctor } from '@/src/models/Doctor';
+import { pickFromGallery, takePhoto } from '@/utils/camera-utils';
+import { getShareMenuOptions } from '@/utils/share-intents';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 export default function ManageDoctorsScreen() {
   const router = useRouter();
@@ -20,10 +25,35 @@ export default function ManageDoctorsScreen() {
   const [editSpecialty, setEditSpecialty] = useState('');
   const [editPhone, setEditPhone] = useState('');
 
+  // Menu & Context states
+  const [showPopupMenu, setShowPopupMenu] = useState(false);
+  const [showShareMenu, setShowShareMenu] = useState(false);
+  const [shareContent, setShareContent] = useState<{ subject: string; body: string } | null>(null);
+
+  // Context menu on doctors
+  const [contextMenuVisible, setContextMenuVisible] = useState(false);
+  const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 });
+  const [contextMenuDoctorId, setContextMenuDoctorId] = useState<string | null>(null);
+
+  // Camera / photo
+  const [doctorPhoto, setDoctorPhoto] = useState<string | null>(null);
+
   const refreshList = () => {
     setDoctors(dataStore.getAllDoctors());
   };
 
+  // Camera handlers
+  const handleTakePhoto = async () => {
+    const uri = await takePhoto();
+    if (uri) setDoctorPhoto(uri);
+  };
+
+  const handlePickPhoto = async () => {
+    const uri = await pickFromGallery();
+    if (uri) setDoctorPhoto(uri);
+  };
+
+  // Doctor actions
   const handleDelete = (id: string, name: string) => {
     Alert.alert(
       'Eliminar Doctor',
@@ -68,12 +98,64 @@ export default function ManageDoctorsScreen() {
     setEditingId(null);
   };
 
+  // Share handler
+  const handleShareDoctor = (doctor: Doctor) => {
+    const body = `
+👨‍⚕️ *${doctor.name}* 👨‍⚕️
+
+Email: ${doctor.email}
+Especialidad: ${doctor.specialty || 'N/A'}
+Cédula: ${doctor.licenseNumber || 'N/A'}
+Teléfono: ${doctor.phone || 'N/A'}
+
+--- Veterinaria Amigos Fieles ---`;
+    setShareContent({
+      subject: `👨‍⚕️ ${doctor.name} - Veterinaria Amigos Fieles`,
+      body,
+    });
+    setShowShareMenu(true);
+  };
+
+  // Long press on doctor card
+  const handleDoctorLongPress = (doctor: Doctor, event: any) => {
+    const { pageX, pageY } = event.nativeEvent;
+    setContextMenuDoctorId(doctor.id);
+    setContextMenuPosition({ x: pageX, y: pageY });
+    setContextMenuVisible(true);
+  };
+
+  const selectedDoctor = contextMenuDoctorId ? doctors.find(d => d.id === contextMenuDoctorId) : null;
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.headerRow}>
-        <Text style={styles.title}>👨‍⚕️ DOCTORES</Text>
-        <Text style={styles.count}>{doctors.length} registrados</Text>
+      {/* Header with Popup Menu & Camera */}
+      <View style={styles.topBar}>
+        <View>
+          <Text style={styles.pageTitle}>👨‍⚕️ DOCTORES</Text>
+          <Text style={styles.count}>{doctors.length} registrados</Text>
+        </View>
+        <View style={styles.headerButtons}>
+          <TouchableOpacity
+            style={styles.iconButton}
+            onPress={handleTakePhoto}
+          >
+            <Text style={styles.iconButtonText}>📸</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.menuCircle}
+            onPress={() => setShowPopupMenu(true)}
+          >
+            <Text style={styles.menuCircleText}>☰</Text>
+          </TouchableOpacity>
+        </View>
       </View>
+
+      {/* Doctor Photo Preview */}
+      {doctorPhoto && (
+        <View style={styles.photoBanner}>
+          <Image source={{ uri: doctorPhoto }} style={styles.photoBannerImg} />
+        </View>
+      )}
 
       {doctors.length === 0 ? (
         <View style={styles.emptyState}>
@@ -89,7 +171,13 @@ export default function ManageDoctorsScreen() {
       ) : (
         <View style={styles.list}>
           {doctors.map((doctor) => (
-            <View key={doctor.id} style={styles.card}>
+            <TouchableOpacity
+              key={doctor.id}
+              style={styles.card}
+              activeOpacity={0.7}
+              onLongPress={(event) => handleDoctorLongPress(doctor, event)}
+              delayLongPress={500}
+            >
               {editingId === doctor.id ? (
                 // Edit mode
                 <View style={styles.editForm}>
@@ -159,12 +247,97 @@ export default function ManageDoctorsScreen() {
                       <Text style={styles.deleteBtnText}>ELIMINAR</Text>
                     </TouchableOpacity>
                   </View>
+                  <Text style={styles.longPressHint}>Mantén presionado para opciones</Text>
                 </>
               )}
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
       )}
+
+      {/* ===== POPUP MENU (Options) ===== */}
+      <MenuOptions
+        visible={showPopupMenu}
+        onClose={() => setShowPopupMenu(false)}
+        title="👨‍⚕️ MENÚ DE DOCTORES"
+        options={[
+          {
+            label: '📸 Tomar Foto',
+            icon: '📸',
+            onPress: handleTakePhoto,
+          },
+          {
+            label: '🖼️ Elegir de Galería',
+            icon: '🖼️',
+            onPress: handlePickPhoto,
+          },
+          {
+            label: '➕ Registrar Doctor',
+            icon: '👨‍⚕️',
+            onPress: () => router.push('/register-doctor'),
+          },
+          {
+            label: '🔐 Iniciar Sesión',
+            icon: '🔐',
+            onPress: () => router.push('/doctor-login'),
+          },
+          {
+            label: '🏠 Ir al Inicio',
+            icon: '🏠',
+            onPress: () => router.push('/(tabs)'),
+          },
+        ]}
+      />
+
+      {/* ===== CONTEXT MENU (Long press on doctor) ===== */}
+      <ContextMenu
+        visible={contextMenuVisible}
+        position={contextMenuPosition}
+        onClose={() => setContextMenuVisible(false)}
+        actions={
+          selectedDoctor
+            ? [
+                {
+                  label: '📤 Compartir Doctor',
+                  icon: '📤',
+                  onPress: () => handleShareDoctor(selectedDoctor),
+                },
+                {
+                  label: '✏️ Editar',
+                  icon: '✏️',
+                  onPress: () => {
+                    startEdit(selectedDoctor);
+                    setContextMenuVisible(false);
+                  },
+                },
+                {
+                  label: '🗑️ Eliminar',
+                  icon: '🗑️',
+                  destructive: true,
+                  onPress: () => handleDelete(selectedDoctor.id, selectedDoctor.name),
+                },
+              ]
+            : []
+        }
+      />
+
+      {/* ===== SHARE MENU (Intents) ===== */}
+      <MenuOptions
+        visible={showShareMenu}
+        onClose={() => setShowShareMenu(false)}
+        title="📤 Compartir Doctor"
+        options={
+          shareContent
+            ? getShareMenuOptions(
+                {
+                  subject: shareContent.subject,
+                  body: shareContent.body,
+                },
+                () => setShowShareMenu(false)
+              )
+            : []
+        }
+      />
     </ScrollView>
   );
 }
@@ -178,21 +351,71 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 40,
   },
-  headerRow: {
+  // Top bar
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 16,
   },
-  title: {
+  pageTitle: {
     fontSize: 22,
     fontWeight: '900',
     color: '#1a5276',
   },
   count: {
-    fontSize: 14,
+    fontSize: 13,
     color: '#777',
     fontWeight: '600',
+    marginTop: 2,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  iconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#8e44ad',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 3,
+  },
+  iconButtonText: {
+    fontSize: 18,
+  },
+  menuCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#1a5276',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 3,
+  },
+  menuCircleText: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  photoBanner: {
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  photoBannerImg: {
+    width: '100%',
+    height: 100,
+    borderRadius: 12,
+    resizeMode: 'cover',
+  },
+  longPressHint: {
+    fontSize: 10,
+    color: '#bbb',
+    marginTop: 8,
+    textAlign: 'right',
+    fontStyle: 'italic',
   },
   emptyState: {
     alignItems: 'center',

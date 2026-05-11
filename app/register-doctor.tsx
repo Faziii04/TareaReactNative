@@ -1,16 +1,20 @@
+import { MenuOptions } from '@/components/menu-options';
+import { dataStore } from '@/src/data/DataStore';
+import { Doctor } from '@/src/models/Doctor';
+import { pickFromGallery, takePhoto } from '@/utils/camera-utils';
+import { getShareMenuOptions } from '@/utils/share-intents';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  View,
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Alert,
+  View
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Doctor } from '@/src/models/Doctor';
-import { dataStore } from '@/src/data/DataStore';
 
 export default function RegisterDoctorScreen() {
   const router = useRouter();
@@ -21,6 +25,23 @@ export default function RegisterDoctorScreen() {
   const [specialty, setSpecialty] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [phone, setPhone] = useState('');
+
+  // Menu states
+  const [showPopupMenu, setShowPopupMenu] = useState(false);
+  const [showShareMenu, setShowShareMenu] = useState(false);
+
+  // Photo
+  const [doctorPhoto, setDoctorPhoto] = useState<string | null>(null);
+
+  const handleTakePhoto = async () => {
+    const uri = await takePhoto();
+    if (uri) setDoctorPhoto(uri);
+  };
+
+  const handlePickPhoto = async () => {
+    const uri = await pickFromGallery();
+    if (uri) setDoctorPhoto(uri);
+  };
 
   const handleRegister = () => {
     if (!name || !email || !password) {
@@ -61,10 +82,58 @@ export default function RegisterDoctorScreen() {
     ]);
   };
 
+  const clearForm = () => {
+    setName('');
+    setEmail('');
+    setPassword('');
+    setConfirmPassword('');
+    setSpecialty('');
+    setLicenseNumber('');
+    setPhone('');
+    setDoctorPhoto(null);
+  };
+
+  const shareBody = `
+👨‍⚕️ NUEVO REGISTRO DE DOCTOR 👨‍⚕️
+
+Nombre: ${name || '—'}
+Email: ${email || '—'}
+Especialidad: ${specialty || '—'}
+Cédula: ${licenseNumber || '—'}
+Teléfono: ${phone || '—'}
+
+--- Veterinaria Amigos Fieles ---`;
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* Header with Popup Menu button */}
+      <View style={styles.topBar}>
+        <Text style={styles.pageTitle}>👨‍⚕️ REGISTRO DE DOCTOR</Text>
+        <TouchableOpacity
+          style={styles.menuCircle}
+          onPress={() => setShowPopupMenu(true)}
+        >
+          <Text style={styles.menuCircleText}>☰</Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.form}>
-        <Text style={styles.sectionTitle}>👨‍⚕️ DATOS DEL DOCTOR</Text>
+        {/* Photo section */}
+        <View style={styles.photoSection}>
+          <TouchableOpacity style={styles.photoCircle} onPress={handleTakePhoto}>
+            {doctorPhoto ? (
+              <Image source={{ uri: doctorPhoto }} style={styles.photoImage} />
+            ) : (
+              <Text style={styles.photoPlaceholder}>👨‍⚕️</Text>
+            )}
+          </TouchableOpacity>
+          <Text style={styles.photoHint}>Toca para tomar foto</Text>
+          <TouchableOpacity style={styles.photoGalleryBtn} onPress={handlePickPhoto}>
+            <Text style={styles.photoGalleryText}>🖼️ Galería</Text>
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.sectionTitle}>DATOS DEL DOCTOR</Text>
 
         <View style={styles.field}>
           <Text style={styles.label}>Nombre Completo *</Text>
@@ -149,10 +218,67 @@ export default function RegisterDoctorScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.submitButton} onPress={handleRegister}>
-          <Text style={styles.submitText}>REGISTRAR DOCTOR</Text>
-        </TouchableOpacity>
+        {/* Action buttons row */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity style={styles.submitButton} onPress={handleRegister}>
+            <Text style={styles.submitText}>REGISTRAR</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.shareButton}
+            onPress={() => setShowShareMenu(true)}
+          >
+            <Text style={styles.shareButtonText}>📤 COMPARTIR</Text>
+          </TouchableOpacity>
+        </View>
       </View>
+
+      {/* ===== POPUP MENU (Options) ===== */}
+      <MenuOptions
+        visible={showPopupMenu}
+        onClose={() => setShowPopupMenu(false)}
+        title="👨‍⚕️ MENÚ RÁPIDO"
+        options={[
+          {
+            label: '📸 Tomar Foto',
+            icon: '📸',
+            onPress: handleTakePhoto,
+          },
+          {
+            label: '🖼️ Elegir de Galería',
+            icon: '🖼️',
+            onPress: handlePickPhoto,
+          },
+          {
+            label: '📤 Compartir Registro',
+            icon: '📤',
+            onPress: () => setShowShareMenu(true),
+          },
+          {
+            label: '🔐 Iniciar Sesión',
+            icon: '🔐',
+            onPress: () => router.push('/doctor-login'),
+          },
+          {
+            label: '🧹 Limpiar Campos',
+            icon: '🧹',
+            onPress: clearForm,
+          },
+        ]}
+      />
+
+      {/* ===== SHARE MENU (Intents) ===== */}
+      <MenuOptions
+        visible={showShareMenu}
+        onClose={() => setShowShareMenu(false)}
+        title="📤 Compartir Registro"
+        options={getShareMenuOptions(
+          {
+            subject: `👨‍⚕️ Nuevo doctor: ${name || 'Doctor'} - Veterinaria Amigos Fieles`,
+            body: shareBody,
+          },
+          () => setShowShareMenu(false)
+        )}
+      />
     </ScrollView>
   );
 }
@@ -165,6 +291,76 @@ const styles = StyleSheet.create({
   content: {
     padding: 20,
     paddingBottom: 40,
+  },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  pageTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1a5276',
+    letterSpacing: 0.5,
+  },
+  menuCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#1a5276',
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 3,
+  },
+  menuCircleText: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '900',
+  },
+  photoSection: {
+    alignItems: 'center',
+    marginBottom: 20,
+    backgroundColor: '#fef9e7',
+    borderRadius: 16,
+    padding: 16,
+  },
+  photoCircle: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: '#fff',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: '#f39c12',
+    marginBottom: 8,
+    overflow: 'hidden',
+  },
+  photoImage: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+  },
+  photoPlaceholder: {
+    fontSize: 36,
+  },
+  photoHint: {
+    fontSize: 12,
+    color: '#777',
+    fontWeight: '600',
+  },
+  photoGalleryBtn: {
+    marginTop: 6,
+    backgroundColor: '#8e44ad',
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+  },
+  photoGalleryText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '700',
   },
   form: {
     backgroundColor: '#fff',
@@ -205,12 +401,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
+  actionRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
   submitButton: {
+    flex: 1,
     backgroundColor: '#1a5276',
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: 'center',
-    marginTop: 8,
     elevation: 3,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
@@ -219,7 +420,25 @@ const styles = StyleSheet.create({
   },
   submitText: {
     color: '#fff',
-    fontSize: 16,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  shareButton: {
+    flex: 1,
+    backgroundColor: '#27ae60',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  shareButtonText: {
+    color: '#fff',
+    fontSize: 14,
     fontWeight: '800',
     letterSpacing: 1,
   },

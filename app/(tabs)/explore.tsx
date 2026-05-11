@@ -1,19 +1,70 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import { ContextMenu } from '@/components/context-menu';
+import { MenuOptions } from '@/components/menu-options';
 import { dataStore } from '@/src/data/DataStore';
+import { getShareMenuOptions } from '@/utils/share-intents';
+import { useFocusEffect } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   Alert,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
-  View,
+  View
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
 
 export default function MascotasListScreen() {
   const router = useRouter();
   const [refreshKey, setRefreshKey] = useState(0);
+
+  // Options Menu (action bar menu)
+  const [showOptionsMenu, setShowOptionsMenu] = useState(false);
+
+  // Context Menu state (long press on a pet)
+  const [contextMenuVisible, setContextMenuVisible] = useState(false);
+  const [contextMenuPosition, setContextMenuPosition] = useState({ x: 0, y: 0 });
+  const [contextMenuMascotaId, setContextMenuMascotaId] = useState<string | null>(null);
+
+
+
+
+
+    // Share Menu state
+  const [showShareMenu, setShowShareMenu] = useState(false);
+  const [shareData, setShareData] = useState<{ name: string; body: string } | null>(null);
+  const [shareWithPhoto, setShareWithPhoto] = useState(false);
+
+  // Camera states per pet
+  const [petPhotos, setPetPhotos] = useState<Record<string, string>>({});
 
   useFocusEffect(
     useCallback(() => {
@@ -26,7 +77,8 @@ export default function MascotasListScreen() {
   const handleDeleteMascota = (id: string, name: string) => {
     Alert.alert(
       'Eliminar Mascota',
-      'Estas seguro de eliminar a ' + name + '?',
+
+      `¿Estás seguro de eliminar a ${name}?`,
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -41,12 +93,96 @@ export default function MascotasListScreen() {
     );
   };
 
+  // Long press handler for context menu
+  const handleLongPress = (id: string, name: string, event: any) => {
+    const { pageX, pageY } = event.nativeEvent;
+    setContextMenuMascotaId(id);
+    setContextMenuPosition({ x: pageX, y: pageY });
+    setContextMenuVisible(true);
+  };
+
+  // Options menu items
+  const optionsMenuItems = [
+    {
+      label: 'Registrar Mascota',
+      icon: '🐶',
+      onPress: () => router.push('/register-mascota'),
+    },
+    {
+      label: 'Mis Doctores',
+      icon: '👨‍⚕️',
+      onPress: () => router.push('/manage-doctors'),
+    },
+    {
+      label: 'Iniciar Sesión',
+      icon: '🔐',
+      onPress: () => router.push('/doctor-login'),
+    },
+    ...(dataStore.isLoggedIn()
+      ? [
+          {
+            label: 'Cerrar Sesión',
+            icon: '🚪',
+            onPress: () => {
+              dataStore.logout();
+              setRefreshKey((k) => k + 1);
+            },
+          } as const,
+        ]
+      : []),
+  ];
+
+  // Context menu for a specific pet
+  const getContextActions = (mascotaId: string, mascotaName: string) => {
+    const mascota = dataStore.getMascota(mascotaId);
+    return [
+      {
+        label: 'Ver Historial Clínico',
+        icon: '📋',
+        onPress: () => {
+          router.push(`/mascota-detail?id=${mascotaId}` as any);
+        },
+      },
+      {
+        label: 'Compartir Información',
+        icon: '📤',
+        onPress: () => {
+          if (mascota) {
+            setShareData({
+              name: mascota.name,
+              body: 
+`🐾 *${mascota.name}* 🐾
+
+Especie: ${mascota.species}
+Raza: ${mascota.breed}
+Edad: ${mascota.age} años
+Peso: ${mascota.weight} kg
+Altura: ${mascota.height} cm
+Dueño: ${mascota.ownerName}
+Teléfono: ${mascota.ownerPhone || 'N/A'}
+
+--- Veterinaria Amigos Fieles ---`,
+            });
+            setShowShareMenu(true);
+          }
+        },
+      },
+      {
+        label: 'Eliminar',
+        icon: '🗑️',
+        destructive: true,
+        onPress: () => handleDeleteMascota(mascotaId, mascotaName),
+      },
+    ];
+  };
+
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       key={refreshKey}
     >
+      {/* Header with Options Menu button */}
       <View style={styles.headerRow}>
         <View>
           <Text style={styles.title}>MIS MASCOTAS</Text>
@@ -55,17 +191,32 @@ export default function MascotasListScreen() {
             {mascotas.length !== 1 ? 's' : ''}
           </Text>
         </View>
-        <TouchableOpacity
-          style={styles.addButton}
-          onPress={() => router.push('/register-mascota')}
-        >
-          <Text style={styles.addButtonText}>+ NUEVA</Text>
-        </TouchableOpacity>
+
+
+
+
+
+
+        <View style={styles.headerButtons}>
+          <TouchableOpacity
+            style={styles.menuButton}
+            onPress={() => setShowOptionsMenu(true)}
+          >
+            <Text style={styles.menuButtonIcon}>☰</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.addButton}
+            onPress={() => router.push('/register-mascota')}
+          >
+            <Text style={styles.addButtonText}>+ NUEVA</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {mascotas.length === 0 ? (
         <View style={styles.emptyState}>
-          <Text style={styles.emptyTitle}>No hay mascotas aun</Text>
+
+          <Text style={styles.emptyTitle}>No hay mascotas aún</Text>
           <Text style={styles.emptyDesc}>
             Registra tu primera mascota para comenzar.
           </Text>
@@ -82,7 +233,10 @@ export default function MascotasListScreen() {
             <TouchableOpacity
               key={mascota.id}
               style={styles.card}
-              onPress={() => { const href = '/mascota-detail?id=' + mascota.id; router.push(href as any); }}
+
+              onPress={() => { router.push(`/mascota-detail?id=${mascota.id}` as any); }}
+              onLongPress={(event) => handleLongPress(mascota.id, mascota.name, event)}
+              delayLongPress={500}
             >
               <View style={styles.cardLeft}>
                 <Text style={styles.cardEmoji}>
@@ -102,7 +256,8 @@ export default function MascotasListScreen() {
                 <View style={styles.cardTags}>
                   <Text style={styles.tag}>{mascota.height} cm</Text>
                   <Text style={styles.tag}>{mascota.weight} kg</Text>
-                  <Text style={styles.tag}>{mascota.age} anos</Text>
+
+                  <Text style={styles.tag}>{mascota.age} años</Text>
                   <Text style={styles.tag}>
                     {mascota.historial.length} consultas
                   </Text>
@@ -112,7 +267,8 @@ export default function MascotasListScreen() {
                 style={styles.deleteIcon}
                 onPress={() => handleDeleteMascota(mascota.id, mascota.name)}
               >
-                <Text style={styles.deleteIconText}>Eliminar</Text>
+
+                <Text style={styles.deleteIconText}>🗑️</Text>
               </TouchableOpacity>
             </TouchableOpacity>
           ))}
@@ -122,13 +278,193 @@ export default function MascotasListScreen() {
       {mascotas.length > 0 && (
         <View style={styles.infoBanner}>
           <Text style={styles.infoBannerText}>
-            Toca una mascota para ver y agregar su historial clinico completo.
+
+            Mantén presionada una mascota para ver opciones adicionales.
           </Text>
         </View>
       )}
+
+      {/* ===== OPTIONS MENU (Action bar) ===== */}
+      <MenuOptions
+        visible={showOptionsMenu}
+        onClose={() => setShowOptionsMenu(false)}
+        title="MENÚ DE OPCIONES"
+        options={optionsMenuItems}
+      />
+
+      {/* ===== CONTEXT MENU (Long press on pet) ===== */}
+      <ContextMenu
+        visible={contextMenuVisible}
+        position={contextMenuPosition}
+        onClose={() => setContextMenuVisible(false)}
+        actions={
+          contextMenuMascotaId
+            ? getContextActions(
+                contextMenuMascotaId,
+                dataStore.getMascota(contextMenuMascotaId)?.name || ''
+              )
+            : []
+        }
+      />
+
+      {/* ===== SHARE MENU (Popup for sharing) ===== */}
+      <MenuOptions
+        visible={showShareMenu}
+        onClose={() => setShowShareMenu(false)}
+        title={shareData ? `Compartir: ${shareData.name}` : 'Compartir'}
+        options={
+          shareData
+            ? getShareMenuOptions(
+                {
+                  subject: `🐾 ${shareData.name} - Veterinaria Amigos Fieles`,
+                  body: shareData.body,
+                },
+                () => setShowShareMenu(false)
+              )
+            : []
+        }
+      />
     </ScrollView>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const styles = StyleSheet.create({
   container: {
@@ -154,6 +490,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#777',
     marginTop: 2,
+  },
+  headerButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  menuButton: {
+    backgroundColor: '#1a5276',
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  menuButtonIcon: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '900',
   },
   addButton: {
     backgroundColor: '#2e86c1',

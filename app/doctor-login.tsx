@@ -1,20 +1,22 @@
+import { MenuOptions } from '@/components/menu-options';
+import { dataStore } from '@/src/data/DataStore';
+import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  View,
+  Alert,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Alert,
+  View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import { dataStore } from '@/src/data/DataStore';
 
 export default function DoctorLoginScreen() {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showMenu, setShowMenu] = useState(false);
 
   const handleLogin = () => {
     if (!email || !password) {
@@ -34,8 +36,29 @@ export default function DoctorLoginScreen() {
     }
   };
 
+  const quickFill = () => {
+    const doctors = dataStore.getAllDoctors();
+    if (doctors.length > 0) {
+      setEmail(doctors[0].email);
+      setPassword(doctors[0].password);
+    } else {
+      Alert.alert('Info', 'No hay doctores registrados. Regístrate primero.');
+    }
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      {/* Header with menu */}
+      <View style={styles.topBar}>
+        <Text style={styles.pageTitle}>🔐 ACCESO DOCTOR</Text>
+        <TouchableOpacity
+          style={styles.menuCircle}
+          onPress={() => setShowMenu(true)}
+        >
+          <Text style={styles.menuCircleText}>☰</Text>
+        </TouchableOpacity>
+      </View>
+
       <View style={styles.form}>
         <View style={styles.headerSection}>
           <Text style={styles.icon}>🔐</Text>
@@ -79,6 +102,35 @@ export default function DoctorLoginScreen() {
           <Text style={styles.ghostText}>¿No tienes cuenta? REGÍSTRATE</Text>
         </TouchableOpacity>
       </View>
+
+      {/* ===== POPUP MENU ===== */}
+      <MenuOptions
+        visible={showMenu}
+        onClose={() => setShowMenu(false)}
+        title="🔐 OPCIONES"
+        options={[
+          {
+            label: '⚡ Rellenar Datos Rápidos',
+            icon: '⚡',
+            onPress: quickFill,
+          },
+          {
+            label: '👨‍⚕️ Registrarse',
+            icon: '👨‍⚕️',
+            onPress: () => router.push('/register-doctor'),
+          },
+          {
+            label: '👥 Ver Doctores',
+            icon: '👥',
+            onPress: () => router.push('/manage-doctors'),
+          },
+          {
+            label: '🏠 Ir al Inicio',
+            icon: '🏠',
+            onPress: () => router.back(),
+          },
+        ]}
+      />
     </ScrollView>
   );
 }
@@ -90,8 +142,33 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: 20,
+    paddingBottom: 40,
+  },
+  topBar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  pageTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#1a5276',
+    letterSpacing: 0.5,
+  },
+  menuCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#1a5276',
     justifyContent: 'center',
-    flexGrow: 1,
+    alignItems: 'center',
+    elevation: 3,
+  },
+  menuCircleText: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '900',
   },
   form: {
     backgroundColor: '#fff',
